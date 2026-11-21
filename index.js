@@ -1,17 +1,12 @@
 import './env.js';
 import http from 'node:http';
-import { Client, Events, GatewayIntentBits, EmbedBuilder } from 'discord.js';
+import { Client, Events, GatewayIntentBits, EmbedBuilder, MessageFlags } from 'discord.js';
 // Registra os slash commands a cada início
 import './deploy-commands.js';
 import db from "./db.js";
 
-const client = new Client({
-    intents: [
-        GatewayIntentBits.Guilds,
-        GatewayIntentBits.GuildMessages,
-        GatewayIntentBits.MessageContent
-    ]
-});
+// Só slash commands: não precisa ler mensagens
+const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
 const TOKEN = process.env.TOKEN;
 const BIRTHDAY_CHANNEL_ID = process.env.BIRTHDAY_CHANNEL_ID;
@@ -101,7 +96,7 @@ client.on(Events.InteractionCreate, async interaction => {
         const regex = /^(\d{2})\/(\d{2})$/;
         const match = dateString.match(regex);
         if (!match) {
-            await interaction.reply({ content: 'Formato de data inválido. Por favor, use `DD/MM`.', ephemeral: true });
+            await interaction.reply({ content: 'Formato de data inválido. Por favor, use `DD/MM`.', flags: MessageFlags.Ephemeral });
             return;
         }
         const day = match[1];
@@ -116,11 +111,11 @@ client.on(Events.InteractionCreate, async interaction => {
                     name = excluded.name,
                     image_url = excluded.image_url
             `).run(user.username, user.id, date, imageUrl);
-            await interaction.reply({ content: `🎂 Aniversário de **${user.username}** (ID: \`${user.id}\`) registado para ${day}/${month}!`, ephemeral: true });
+            await interaction.reply({ content: `🎂 Aniversário de **${user.username}** (ID: \`${user.id}\`) registado para ${day}/${month}!`, flags: MessageFlags.Ephemeral });
             checkBirthdays(interaction.client);
         } catch (err) {
             console.error("Erro ao adicionar aniversário:", err);
-            await interaction.reply({ content: 'Ocorreu um erro ao registar o aniversário.', ephemeral: true });
+            await interaction.reply({ content: 'Ocorreu um erro ao registar o aniversário.', flags: MessageFlags.Ephemeral });
         }
     }
 
@@ -130,13 +125,13 @@ client.on(Events.InteractionCreate, async interaction => {
         try {
             const result = db.prepare('UPDATE birthdays SET image_url = ? WHERE user_id = ?').run(imageUrl, user.id);
             if (result.changes > 0) {
-                await interaction.reply({ content: `🖼️ Foto do aniversário de ${user.username} atualizada com sucesso!`, ephemeral: true });
+                await interaction.reply({ content: `🖼️ Foto do aniversário de ${user.username} atualizada com sucesso!`, flags: MessageFlags.Ephemeral });
             } else {
-                await interaction.reply({ content: `❌ Não foi possível atualizar a foto. O utilizador ${user.username} não tem um aniversário registado. Use o comando \`/addbirthday\` primeiro.`, ephemeral: true });
+                await interaction.reply({ content: `❌ Não foi possível atualizar a foto. O utilizador ${user.username} não tem um aniversário registado. Use o comando \`/addbirthday\` primeiro.`, flags: MessageFlags.Ephemeral });
             }
         } catch (err) {
             console.error("Erro ao adicionar foto:", err);
-            await interaction.reply({ content: 'Ocorreu um erro ao tentar atualizar a foto.', ephemeral: true });
+            await interaction.reply({ content: 'Ocorreu um erro ao tentar atualizar a foto.', flags: MessageFlags.Ephemeral });
         }
     }
 
@@ -145,13 +140,13 @@ client.on(Events.InteractionCreate, async interaction => {
         try {
             const result = db.prepare('DELETE FROM birthdays WHERE user_id = ?').run(user.id);
             if (result.changes > 0) {
-                await interaction.reply({ content: `Aniversário de ${user.username} removido com sucesso.`, ephemeral: true });
+                await interaction.reply({ content: `Aniversário de ${user.username} removido com sucesso.`, flags: MessageFlags.Ephemeral });
             } else {
-                await interaction.reply({ content: `Nenhum aniversário encontrado para ${user.username}.`, ephemeral: true });
+                await interaction.reply({ content: `Nenhum aniversário encontrado para ${user.username}.`, flags: MessageFlags.Ephemeral });
             }
         } catch (err) {
             console.error("Erro ao remover aniversário:", err);
-            await interaction.reply({ content: 'Ocorreu um erro ao remover o aniversário.', ephemeral: true });
+            await interaction.reply({ content: 'Ocorreu um erro ao remover o aniversário.', flags: MessageFlags.Ephemeral });
         }
     }
 
@@ -170,17 +165,17 @@ client.on(Events.InteractionCreate, async interaction => {
             query += ' ORDER BY SUBSTR(birthday, 4, 2), SUBSTR(birthday, 1, 2)';
             const birthdays = db.prepare(query).all(params);
             if (birthdays.length === 0) {
-                await interaction.reply({ content: month ? `Nenhum aniversário registado para ${monthNames[month]}!` : 'Nenhum aniversário registado ainda!', ephemeral: true });
+                await interaction.reply({ content: month ? `Nenhum aniversário registado para ${monthNames[month]}!` : 'Nenhum aniversário registado ainda!', flags: MessageFlags.Ephemeral });
                 return;
             }
             const list = birthdays.map(b => {
                 const imageUrlDisplay = b.image_url ? `<${b.image_url}>` : 'Nenhuma';
                 return `🎂 **${b.name}** (ID: \`${b.user_id}\`) - ${b.birthday.replace('-', '/')}\n   🖼️ **Imagem:** ${imageUrlDisplay}`;
             }).join('\n\n');
-            await interaction.reply({ content: responseTitle + list, ephemeral: true });
+            await interaction.reply({ content: responseTitle + list, flags: MessageFlags.Ephemeral });
         } catch (err) {
             console.error("Erro ao procurar aniversários:", err);
-            await interaction.reply({ content: 'Ocorreu um erro ao procurar a lista de aniversários.', ephemeral: true });
+            await interaction.reply({ content: 'Ocorreu um erro ao procurar a lista de aniversários.', flags: MessageFlags.Ephemeral });
         }
     }
     
@@ -188,7 +183,7 @@ client.on(Events.InteractionCreate, async interaction => {
         try {
             const allBirthdays = db.prepare('SELECT name, birthday FROM birthdays ORDER BY SUBSTR(birthday, 4, 2), SUBSTR(birthday, 1, 2)').all();
             if (allBirthdays.length === 0) {
-                await interaction.reply({ content: 'Nenhum aniversário registado para que eu possa verificar.', ephemeral: true });
+                await interaction.reply({ content: 'Nenhum aniversário registado para que eu possa verificar.', flags: MessageFlags.Ephemeral });
                 return;
             }
             const now = new Date();
@@ -208,12 +203,12 @@ client.on(Events.InteractionCreate, async interaction => {
             await interaction.reply(`🎉 O próximo aniversário é o de **${nextBirthday.name}** no dia **${nextBirthday.birthday.replace('-', '/')}**!`);
         } catch (err) {
             console.error("Erro ao verificar o próximo aniversário:", err);
-            await interaction.reply({ content: 'Ocorreu um erro ao tentar encontrar o próximo aniversário.', ephemeral: true });
+            await interaction.reply({ content: 'Ocorreu um erro ao tentar encontrar o próximo aniversário.', flags: MessageFlags.Ephemeral });
         }
     }
     
     if (commandName === 'testaniversario') {
-        await interaction.deferReply({ ephemeral: true });
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         const targetUser = interaction.options.getUser('usuario');
         let userRow;
         try {
